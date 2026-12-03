@@ -1,0 +1,10 @@
+[
+  {
+    "modid": "mysticscrolls",
+    "name": "Mystic Scrolls",
+    "description": "Des parchemins qui donnent des pouvoirs : Foudre (V0.1), Infection et Vide (a venir).",
+    "version": "0.1.0",
+    "mcversion": "1.12.2",
+    "authorList": []
+  }
+]

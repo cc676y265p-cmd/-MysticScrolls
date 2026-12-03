@@ -1,0 +1,10 @@
+itemGroup.mysticscrolls=Mystic Scrolls
+item.mysticscrolls.scroll_lightning.name=Parchemin de Foudre
+effect.mysticscrolls.electrocution=Électrocution
+effect.mysticscrolls.static_fatigue=Fatigue statique
+key.categories.mysticscrolls=Mystic Scrolls
+key.mysticscrolls.sphere=Sphère électrique (maintenir)
+key.mysticscrolls.strike=Foudre ciblée
+key.mysticscrolls.self=Se surcharger
+key.mysticscrolls.laser=Laser de foudre
+key.mysticscrolls.weapons=Charger armes et outils

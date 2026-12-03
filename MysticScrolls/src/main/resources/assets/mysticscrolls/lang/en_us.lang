@@ -1,0 +1,10 @@
+itemGroup.mysticscrolls=Mystic Scrolls
+item.mysticscrolls.scroll_lightning.name=Scroll of Lightning
+effect.mysticscrolls.electrocution=Electrocution
+effect.mysticscrolls.static_fatigue=Static Fatigue
+key.categories.mysticscrolls=Mystic Scrolls
+key.mysticscrolls.sphere=Electric sphere (hold)
+key.mysticscrolls.strike=Targeted lightning
+key.mysticscrolls.self=Overcharge self
+key.mysticscrolls.laser=Lightning laser
+key.mysticscrolls.weapons=Charge weapons and tools
