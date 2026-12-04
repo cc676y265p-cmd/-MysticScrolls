@@ -1,32 +1,31 @@
 buildscript {
     repositories {
+        maven { url = 'https://maven.minecraftforge.net/' }
         mavenCentral()
-        jcenter()
-        gradlePluginPortal()
-        maven { url = "https://maven.minecraftforge.net" }
     }
     dependencies {
-        classpath 'net.minecraftforge.gradle:ForgeGradle:2.3-SNAPSHOT'
+        classpath 'net.minecraftforge.gradle:ForgeGradle:3.+'
     }
 }
-apply plugin: 'net.minecraftforge.gradle.forge'
+apply plugin: 'java'
+apply plugin: 'net.minecraftforge.gradle'
 
-version = "0.1.0"
-group = "com.mysticscrolls"
-archivesBaseName = "MysticScrolls"
+version = '0.1.0'
+group = 'com.mysticscrolls'
+archivesBaseName = 'MysticScrolls'
 
 sourceCompatibility = targetCompatibility = '1.8'
-compileJava {
-    sourceCompatibility = targetCompatibility = '1.8'
-}
 
 tasks.withType(JavaCompile) {
     options.encoding = 'UTF-8'
 }
 
 minecraft {
-    version = "1.12.2-14.23.5.2860"
-    runDir = "run"
-    mappings = "stable_39"
-    makeObfSourceJar = false
+    mappings channel: 'stable', version: '39-1.12'
 }
+
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.12.2-14.23.5.2860'
+}
+
+jar.finalizedBy('reobfJar')
