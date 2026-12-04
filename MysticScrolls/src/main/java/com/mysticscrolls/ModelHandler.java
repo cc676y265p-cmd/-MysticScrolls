@@ -1,3 +1,4 @@
+// ModelHandler.java
 package com.mysticscrolls;
 
 import net.minecraft.client.renderer.block.model.ModelResourceLocation;
@@ -14,5 +15,9 @@ public class ModelHandler {
     public static void registerModels(ModelRegistryEvent event) {
         ModelLoader.setCustomModelResourceLocation(ModItems.SCROLL_LIGHTNING, 0,
                 new ModelResourceLocation(ModItems.SCROLL_LIGHTNING.getRegistryName(), "inventory"));
+        ModelLoader.setCustomModelResourceLocation(ModItems.SCROLL_INFECTION, 0,
+                new ModelResourceLocation(ModItems.SCROLL_INFECTION.getRegistryName(), "inventory"));
+        ModelLoader.setCustomModelResourceLocation(ModItems.SCROLL_VOID, 0,
+                new ModelResourceLocation(ModItems.SCROLL_VOID.getRegistryName(), "inventory"));
     }
 }
