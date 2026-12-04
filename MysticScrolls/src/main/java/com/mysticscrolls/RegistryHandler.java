@@ -1,3 +1,4 @@
+// RegistryHandler.java
 package com.mysticscrolls;
 
 import net.minecraft.item.Item;
@@ -11,7 +12,11 @@ public class RegistryHandler {
 
     @SubscribeEvent
     public static void registerItems(RegistryEvent.Register<Item> event) {
-        event.getRegistry().registerAll(ModItems.SCROLL_LIGHTNING);
+        event.getRegistry().registerAll(
+                ModItems.SCROLL_LIGHTNING,
+                ModItems.SCROLL_INFECTION,
+                ModItems.SCROLL_VOID
+        );
     }
 
     @SubscribeEvent
