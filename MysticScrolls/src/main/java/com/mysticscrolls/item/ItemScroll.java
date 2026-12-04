@@ -29,7 +29,7 @@ public class ItemScroll extends Item {
     public ItemScroll(Power power) {
         this.power = power;
         setRegistryName(MysticScrolls.MODID, "scroll_" + power.getKey());
-        setUnlocalizedName(MysticScrolls.MODID + ".scroll_" + power.getKey());
+        setTranslationKey(MysticScrolls.MODID + ".scroll_" + power.getKey());
         setCreativeTab(ModItems.TAB);
         setMaxStackSize(16);
     }
@@ -53,6 +53,10 @@ public class ItemScroll extends Item {
 
     @SideOnly(Side.CLIENT)
     @Override
+    public boolean hasEffect(ItemStack stack) {
+        return true;
+    }
+}
     public boolean hasEffect(ItemStack stack) {
         return true;
     }
