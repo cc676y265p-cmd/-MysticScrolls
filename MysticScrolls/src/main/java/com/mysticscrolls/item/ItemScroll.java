@@ -57,7 +57,3 @@ public class ItemScroll extends Item {
         return true;
     }
 }
-    public boolean hasEffect(ItemStack stack) {
-        return true;
-    }
-}
