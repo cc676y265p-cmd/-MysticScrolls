@@ -1,28 +1,30 @@
 package com.mysticscrolls.network;
 
 import com.mysticscrolls.MysticScrolls;
-
 import io.netty.buffer.ByteBuf;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
-/** Serveur -> client : etat des pouvoirs du joueur (pour l'interface et les touches). */
 public class PacketSync implements IMessage {
 
     public int active;
     public int unlocked;
     public int surchargeTicks;
     public int weaponTicks;
+    public int strikeCdTicks;
+    public int possessedMobId;
     public boolean openGui;
 
     public PacketSync() {}
 
-    public PacketSync(int active, int unlocked, int surchargeTicks, int weaponTicks, boolean openGui) {
+    public PacketSync(int active, int unlocked, int surchargeTicks, int weaponTicks, int strikeCdTicks, int possessedMobId, boolean openGui) {
         this.active = active;
         this.unlocked = unlocked;
         this.surchargeTicks = surchargeTicks;
         this.weaponTicks = weaponTicks;
+        this.strikeCdTicks = strikeCdTicks;
+        this.possessedMobId = possessedMobId;
         this.openGui = openGui;
     }
 
@@ -32,6 +34,8 @@ public class PacketSync implements IMessage {
         unlocked = buf.readInt();
         surchargeTicks = buf.readInt();
         weaponTicks = buf.readInt();
+        strikeCdTicks = buf.readInt();
+        possessedMobId = buf.readInt();
         openGui = buf.readBoolean();
     }
 
@@ -41,6 +45,8 @@ public class PacketSync implements IMessage {
         buf.writeInt(unlocked);
         buf.writeInt(surchargeTicks);
         buf.writeInt(weaponTicks);
+        buf.writeInt(strikeCdTicks);
+        buf.writeInt(possessedMobId);
         buf.writeBoolean(openGui);
     }
 
