@@ -1,82 +1,84 @@
-package com.mysticscrolls.entity;
+package com.mysticscrolls.network;
 
-import com.mysticscrolls.ModPotions;
+import com.mysticscrolls.PlayerPowers;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.MoverType;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.util.math.MathHelper;
+import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
+import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
+import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.projectile.EntityThrowable;
-import net.minecraft.init.SoundEvents;
-import net.minecraft.potion.PotionEffect;
-import net.minecraft.util.DamageSource;
-import net.minecraft.util.EnumParticleTypes;
-import net.minecraft.util.SoundCategory;
-import net.minecraft.util.math.AxisAlignedBB;
-import net.minecraft.util.math.RayTraceResult;
-import net.minecraft.world.World;
-import net.minecraft.world.WorldServer;
+public class PacketPossessInput implements IMessage {
 
-/** Sphere d'electricite lancee par le joueur. Plus elle est chargee, plus elle fait de degats. */
-public class EntityElectricBall extends EntityThrowable {
+    public float forward;
+    public float strafe;
+    public boolean jump;
+    public float yaw;
+    public float pitch;
 
-    private float charge = 0.0F; // 0.0 a 1.0
+    public PacketPossessInput() {}
 
-    public EntityElectricBall(World world) {
-        super(world);
-    }
-
-    public EntityElectricBall(World world, EntityLivingBase thrower) {
-        super(world, thrower);
-    }
-
-    public void setCharge(float charge) {
-        this.charge = charge;
-    }
-
-    @Override
-    protected float getGravityVelocity() {
-        return 0.0F;
+    public PacketPossessInput(float forward, float strafe, boolean jump, float yaw, float pitch) {
+        this.forward = forward;
+        this.strafe = strafe;
+        this.jump = jump;
+        this.yaw = yaw;
+        this.pitch = pitch;
     }
 
     @Override
-    public void onUpdate() {
-        super.onUpdate();
-        if (this.world.isRemote) {
-            for (int i = 0; i < 4; i++) {
-                double ox = (this.rand.nextDouble() - 0.5D) * 0.4D;
-                double oy = (this.rand.nextDouble() - 0.5D) * 0.4D;
-                double oz = (this.rand.nextDouble() - 0.5D) * 0.4D;
-                this.world.spawnParticle(EnumParticleTypes.END_ROD, this.posX + ox, this.posY + oy, this.posZ + oz, 0.0D, 0.0D, 0.0D);
-            }
-            this.world.spawnParticle(EnumParticleTypes.CRIT_MAGIC, this.posX, this.posY, this.posZ,
-                    (this.rand.nextDouble() - 0.5D) * 0.3D, (this.rand.nextDouble() - 0.5D) * 0.3D, (this.rand.nextDouble() - 0.5D) * 0.3D);
-        } else if (this.ticksExisted > 60) {
-            this.setDead();
-        }
+    public void fromBytes(ByteBuf buf) {
+        forward = buf.readFloat();
+        strafe = buf.readFloat();
+        jump = buf.readBoolean();
+        yaw = buf.readFloat();
+        pitch = buf.readFloat();
     }
 
     @Override
-    protected void onImpact(RayTraceResult result) {
-        if (this.world.isRemote) {
-            return;
-        }
-        EntityLivingBase thrower = this.getThrower();
-        float damage = 4.0F + this.charge * 8.0F;
-        double radius = 2.0D + this.charge * 2.0D;
-        int duration = 100 + (int) (this.charge * 100.0F);
+    public void toBytes(ByteBuf buf) {
+        buf.writeFloat(forward);
+        buf.writeFloat(strafe);
+        buf.writeBoolean(jump);
+        buf.writeFloat(yaw);
+        buf.writeFloat(pitch);
+    }
 
-        AxisAlignedBB box = this.getEntityBoundingBox().grow(radius);
-        for (EntityLivingBase target : this.world.getEntitiesWithinAABB(EntityLivingBase.class, box)) {
-            if (target == thrower) {
-                continue;
-            }
-            target.attackEntityFrom(DamageSource.causeThrownDamage(this, thrower), damage);
-            target.addPotionEffect(new PotionEffect(ModPotions.ELECTROCUTION, duration, 0));
-        }
+    public static class Handler implements IMessageHandler<PacketPossessInput, IMessage> {
+        @Override
+        public IMessage onMessage(final PacketPossessInput msg, MessageContext ctx) {
+            final EntityPlayerMP player = ctx.getServerHandler().player;
+            player.getServerWorld().addScheduledTask(() -> {
+                if (!PlayerPowers.isPossessing(player)) return;
+                Entity e = player.world.getEntityByID(PlayerPowers.getPossessedMobId(player));
+                if (!(e instanceof EntityLiving) || !e.isEntityAlive()) return;
+                EntityLiving mob = (EntityLiving) e;
 
-        WorldServer ws = (WorldServer) this.world;
-        ws.spawnParticle(EnumParticleTypes.EXPLOSION_LARGE, this.posX, this.posY, this.posZ, 1, 0.0D, 0.0D, 0.0D, 0.0D);
-        ws.spawnParticle(EnumParticleTypes.END_ROD, this.posX, this.posY, this.posZ, 40, radius * 0.4D, radius * 0.4D, radius * 0.4D, 0.15D);
-        ws.spawnParticle(EnumParticleTypes.CRIT_MAGIC, this.posX, this.posY, this.posZ, 30, radius * 0.4D, radius * 0.4D, radius * 0.4D, 0.3D);
-        this.world.playSound(null, this.posX, this.posY, this.posZ, SoundEvents.ENTITY_LIGHTNING_IMPACT, SoundCategory.PLAYERS, 1.0F, 1.4F);
-        this.setDead();
+                mob.rotationYaw = msg.yaw;
+                mob.rotationYawHead = msg.yaw;
+                mob.renderYawOffset = msg.yaw;
+                mob.rotationPitch = msg.pitch;
+
+                float rad = msg.yaw * 0.017453292F;
+                double sin = MathHelper.sin(rad);
+                double cos = MathHelper.cos(rad);
+                double speed = 0.28D;
+
+                double mx = (msg.strafe * cos - msg.forward * sin) * speed;
+                double mz = (msg.forward * cos + msg.strafe * sin) * speed;
+
+                mob.motionX = mx;
+                mob.motionZ = mz;
+                if (msg.jump && mob.onGround) {
+                    mob.motionY = 0.45D;
+                }
+                mob.move(MoverType.SELF, mob.motionX, mob.motionY, mob.motionZ);
+                mob.velocityChanged = true;
+            });
+            return null;
+        }
     }
 }
