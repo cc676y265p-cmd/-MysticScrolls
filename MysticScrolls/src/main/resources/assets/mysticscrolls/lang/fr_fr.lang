@@ -8,3 +8,7 @@ key.mysticscrolls.strike=Foudre ciblée
 key.mysticscrolls.self=Se surcharger
 key.mysticscrolls.laser=Laser de foudre
 key.mysticscrolls.weapons=Charger armes et outils
+item.scroll_lightning.name=Parchemin de Foudre
+item.scroll_infection.name=Parchemin d'Infection
+item.scroll_void.name=Parchemin du Vide
+key.mysticscrolls.exit=Quitter l'hôte (Infection)
