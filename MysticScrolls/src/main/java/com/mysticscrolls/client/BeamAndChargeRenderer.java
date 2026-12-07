@@ -35,8 +35,8 @@ public final class BeamAndChargeRenderer {
         GlStateManager.disableCull();
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0F, 240.0F);
 
-        // 1. Sphere en cours de chargement devant le joueur (maintien de [R])
-        if (ClientState.sphereCharge > 0) {
+        // 1. Sphere electrique en cours de chargement devant le joueur (Foudre [R])
+        if (ClientState.sphereCharge > 0 && ClientState.active == Power.LIGHTNING.getId()) {
             float progress = ClientState.sphereCharge / 40.0F;
             Vec3d eye = player.getPositionEyes(partialTicks);
             Vec3d look = player.getLook(partialTicks);
@@ -44,25 +44,23 @@ public final class BeamAndChargeRenderer {
             Vec3d handPos = eye.add(look.scale(1.05D)).add(right.scale(0.32D)).add(0.0D, -0.22D, 0.0D);
 
             float radius = 0.07F + progress * 0.28F;
-            if (ClientState.active == Power.LIGHTNING.getId()) {
-                drawSphere(handPos.x, handPos.y, handPos.z, radius * 0.55F, 1.0F, 1.0F, 1.0F, 0.95F);
-                drawSphere(handPos.x, handPos.y, handPos.z, radius, 0.15F, 0.72F, 1.0F, 0.55F);
-            } else if (ClientState.active == Power.VOID.getId()) {
-                drawSphere(handPos.x, handPos.y, handPos.z, radius * 0.65F, 0.04F, 0.01F, 0.08F, 0.98F);
-                drawSphere(handPos.x, handPos.y, handPos.z, radius, 0.65F, 0.20F, 0.95F, 0.55F);
-            }
+            drawSphere(handPos.x, handPos.y, handPos.z, radius * 0.55F, 1.0F, 1.0F, 1.0F, 0.95F);
+            drawSphere(handPos.x, handPos.y, handPos.z, radius, 0.15F, 0.72F, 1.0F, 0.55F);
         }
 
-        // 2. Faisceaux laser 3D actifs
+        // 2. Faisceaux / Dechirures spatiales 3D
         for (ClientState.ActiveBeam beam : ClientState.BEAMS) {
             float alpha = Math.min(1.0F, (beam.ticksLeft - partialTicks) / (float) beam.maxTicks);
             if (alpha <= 0.0F) continue;
             if (beam.type == PacketBeam.TYPE_LIGHTNING) {
                 drawBeam(beam.start, beam.end, 0.10F * alpha, 1.0F, 1.0F, 1.0F, 0.95F * alpha);
-                drawBeam(beam.start, beam.end, 0.26F * alpha, 0.15F, 0.72F, 1.0F, 0.45F * alpha);
+                drawBeam(beam.start, beam.end, 0.25F * alpha, 0.15F, 0.72F, 1.0F, 0.45F * alpha);
+            } else if (beam.type == PacketBeam.TYPE_VOID_SLASH) {
+                drawBeam(beam.start, beam.end, 0.08F * alpha, 0.04F, 0.01F, 0.08F, 0.98F * alpha);
+                drawBeam(beam.start, beam.end, 0.22F * alpha, 0.68F, 0.22F, 0.98F, 0.55F * alpha);
             } else {
-                drawBeam(beam.start, beam.end, 0.11F * alpha, 0.05F, 0.01F, 0.10F, 0.95F * alpha);
-                drawBeam(beam.start, beam.end, 0.28F * alpha, 0.68F, 0.22F, 0.98F, 0.50F * alpha);
+                drawBeam(beam.start, beam.end, 0.08F * alpha, 1.0F, 0.45F, 0.15F, 0.90F * alpha);
+                drawBeam(beam.start, beam.end, 0.18F * alpha, 0.25F, 0.85F, 0.90F, 0.45F * alpha);
             }
         }
 
