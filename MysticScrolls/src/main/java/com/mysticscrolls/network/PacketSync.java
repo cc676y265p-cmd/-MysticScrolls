@@ -62,3 +62,4 @@ public class PacketSync implements IMessage {
             return null;
         }
     }
+}
