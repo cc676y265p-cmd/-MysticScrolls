@@ -526,7 +526,7 @@ public final class PowerLogic {
         AxisAlignedBB reach = mob.getEntityBoundingBox().grow(1.5D).offset(look.x * 1.5D, 0.0D, look.z * 1.5D);
         float dmg = (mob instanceof EntityIronGolem) ? 16.0F : (mob instanceof EntityEnderman ? 9.0F : 6.0F);
         for (EntityLivingBase target : world.getEntitiesWithinAABB(EntityLivingBase.class, reach)) {
-            if (target == mob || target == player || target instanceof EntityInfectedCocoon) continue;
+            if (target == mob || target == player) continue;
             target.attackEntityFrom(DamageSource.causeMobDamage(mob), dmg);
             if (mob instanceof EntitySpider) {
                 target.addPotionEffect(new PotionEffect(MobEffects.POISON, 100, 0));
@@ -589,7 +589,7 @@ public final class PowerLogic {
         WorldServer world = player.getServerWorld();
         AxisAlignedBB aoe = mob.getEntityBoundingBox().grow(4.5D);
         for (EntityLivingBase e : world.getEntitiesWithinAABB(EntityLivingBase.class, aoe)) {
-            if (e == mob || e == player || e instanceof EntityInfectedCocoon) continue;
+            if (e == mob || e == player) continue;
             e.attackEntityFrom(DamageSource.causeMobDamage(mob), 5.0F);
             e.addPotionEffect(new PotionEffect(MobEffects.WEAKNESS, 100, 1));
         }
