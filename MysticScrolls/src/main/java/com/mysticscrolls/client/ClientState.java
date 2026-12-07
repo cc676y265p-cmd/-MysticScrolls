@@ -28,19 +28,22 @@ public final class ClientState {
     public static int surchargeTicks = 0;
     public static int weaponTicks = 0;
     public static int strikeCdTicks = 0;
+    public static int voidWalkTicks = 0;
     public static int possessedMobId = -1;
-    public static int sphereCharge = 0; // 0..40 ticks de charge en cours
+    public static int sphereCharge = 0;
 
     public static final List<ActiveBeam> BEAMS = new ArrayList<ActiveBeam>();
 
     private ClientState() {}
 
-    public static void update(int active, int unlocked, int surchargeTicks, int weaponTicks, int strikeCdTicks, int possessedMobId) {
+    public static void update(int active, int unlocked, int surchargeTicks, int weaponTicks,
+                              int strikeCdTicks, int voidWalkTicks, int possessedMobId) {
         ClientState.active = active;
         ClientState.unlocked = unlocked;
         ClientState.surchargeTicks = surchargeTicks;
         ClientState.weaponTicks = weaponTicks;
         ClientState.strikeCdTicks = strikeCdTicks;
+        ClientState.voidWalkTicks = voidWalkTicks;
         ClientState.possessedMobId = possessedMobId;
     }
 
@@ -52,6 +55,7 @@ public final class ClientState {
         if (surchargeTicks > 0) surchargeTicks--;
         if (weaponTicks > 0) weaponTicks--;
         if (strikeCdTicks > 0) strikeCdTicks--;
+        if (voidWalkTicks > 0) voidWalkTicks--;
 
         Iterator<ActiveBeam> it = BEAMS.iterator();
         while (it.hasNext()) {
