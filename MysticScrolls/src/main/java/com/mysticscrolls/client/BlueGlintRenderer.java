@@ -10,6 +10,7 @@ import com.mysticscrolls.ServerEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.block.model.IBakedModel;
@@ -22,14 +23,10 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.EnumHandSide;
-import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.ForgeHooksClient;
 import net.minecraftforge.client.model.pipeline.LightUtil;
 
 public final class BlueGlintRenderer {
-
-    private static final ResourceLocation RES_ITEM_GLINT = new ResourceLocation("textures/misc/enchanted_item_glint.png");
-    private static final int ELECTRIC_BLUE_ARGB = 0xFF18B8FF;
 
     private BlueGlintRenderer() {}
 
@@ -45,41 +42,32 @@ public final class BlueGlintRenderer {
         GlStateManager.pushMatrix();
         model = ForgeHooksClient.handleCameraTransforms(model, transform, false);
         GlStateManager.translate(-0.5F, -0.5F, -0.5F);
-
-        // 1. Rendu normal de l'arme
         mc.getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
+
+        // 1. Rendu normal 100% fidele de l'arme
         renderModelQuads(model, -1);
 
-        // 2. Passe de reflet bleu electrique
-        GlStateManager.depthMask(false);
-        GlStateManager.depthFunc(GL11.GL_EQUAL);
+        // 2. Halo bleu electrique subtil autour de la lame (silhouette legere additive)
+        float pulse = 1.035F + 0.015F * (float) Math.sin(Minecraft.getSystemTime() / 160.0D);
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(0.5F, 0.5F, 0.5F);
+        GlStateManager.scale(pulse, pulse, 1.08F);
+        GlStateManager.translate(-0.5F, -0.5F, -0.5F);
+
         GlStateManager.disableLighting();
-        GlStateManager.blendFunc(GlStateManager.SourceFactor.SRC_COLOR, GlStateManager.DestFactor.ONE);
-        mc.getTextureManager().bindTexture(RES_ITEM_GLINT);
+        GlStateManager.enableBlend();
+        GlStateManager.depthMask(false);
+        GlStateManager.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
+        OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0F, 240.0F);
 
-        GlStateManager.matrixMode(GL11.GL_TEXTURE);
-        GlStateManager.pushMatrix();
-        GlStateManager.scale(8.0F, 8.0F, 8.0F);
-        float f = (float) (Minecraft.getSystemTime() % 3000L) / 3000.0F / 8.0F;
-        GlStateManager.translate(f, 0.0F, 0.0F);
-        GlStateManager.rotate(-50.0F, 0.0F, 0.0F, 1.0F);
-        renderModelQuads(model, ELECTRIC_BLUE_ARGB);
-        GlStateManager.popMatrix();
+        // Contour bleu cyan translucide (alpha 0x42)
+        renderModelQuads(model, 0x4220B8FF);
 
-        GlStateManager.pushMatrix();
-        GlStateManager.scale(8.0F, 8.0F, 8.0F);
-        float f1 = (float) (Minecraft.getSystemTime() % 4873L) / 4873.0F / 8.0F;
-        GlStateManager.translate(-f1, 0.0F, 0.0F);
-        GlStateManager.rotate(10.0F, 0.0F, 0.0F, 1.0F);
-        renderModelQuads(model, ELECTRIC_BLUE_ARGB);
-        GlStateManager.popMatrix();
-
-        GlStateManager.matrixMode(GL11.GL_MODELVIEW);
         GlStateManager.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-        GlStateManager.enableLighting();
-        GlStateManager.depthFunc(GL11.GL_LEQUAL);
         GlStateManager.depthMask(true);
-        mc.getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
+        GlStateManager.disableBlend();
+        GlStateManager.enableLighting();
+        GlStateManager.popMatrix();
 
         GlStateManager.popMatrix();
     }
@@ -101,7 +89,6 @@ public final class BlueGlintRenderer {
         }
     }
 
-    /** Couche 3e personne pour afficher l'aura bleue dans la main du joueur. */
     public static class LayerChargedWeapon implements LayerRenderer<EntityLivingBase> {
         private final RenderPlayer renderer;
 
