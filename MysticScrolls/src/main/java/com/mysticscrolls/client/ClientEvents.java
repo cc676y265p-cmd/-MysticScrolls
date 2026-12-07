@@ -21,17 +21,29 @@ import net.minecraft.client.renderer.block.model.ItemCameraTransforms;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.boss.EntityDragon;
+import net.minecraft.entity.boss.EntityWither;
 import net.minecraft.entity.monster.EntityBlaze;
 import net.minecraft.entity.monster.EntityCreeper;
 import net.minecraft.entity.monster.EntityEnderman;
+import net.minecraft.entity.monster.EntityEvoker;
+import net.minecraft.entity.monster.EntityGhast;
+import net.minecraft.entity.monster.EntityGuardian;
+import net.minecraft.entity.monster.EntityMagmaCube;
+import net.minecraft.entity.monster.EntityShulker;
 import net.minecraft.entity.monster.EntitySkeleton;
+import net.minecraft.entity.monster.EntitySlime;
+import net.minecraft.entity.monster.EntitySpider;
+import net.minecraft.entity.monster.EntityStray;
 import net.minecraft.entity.monster.EntityWitch;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumHand;
 import net.minecraft.util.MovementInput;
+import net.minecraftforge.client.event.EntityViewRenderEvent;
 import net.minecraftforge.client.event.InputUpdateEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.client.event.RenderHandEvent;
+import net.minecraftforge.client.event.RenderLivingEvent;
 import net.minecraftforge.client.event.RenderPlayerEvent;
 import net.minecraftforge.client.event.RenderSpecificHandEvent;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
@@ -75,7 +87,7 @@ public class ClientEvents {
         while (KEY_EXIT.isPressed())    { }
     }
 
-    // ------------------------------------------------------------ Ticks & Camera Possession
+    // ------------------------------------------------------------ Ticks & Camera fluide Possession
 
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
@@ -89,19 +101,13 @@ public class ClientEvents {
             return;
         }
 
-        // Gestion de la POV sur le mob possede
         if (ClientState.possessedMobId > 0) {
             Entity host = mc.world.getEntityByID(ClientState.possessedMobId);
             if (host != null && host.isEntityAlive()) {
                 if (mc.getRenderViewEntity() != host) {
                     mc.setRenderViewEntity(host);
                 }
-                host.rotationYaw = mc.player.rotationYaw;
-                host.rotationPitch = mc.player.rotationPitch;
-                if (host instanceof EntityLivingBase) {
-                    ((EntityLivingBase) host).rotationYawHead = mc.player.rotationYaw;
-                    ((EntityLivingBase) host).renderYawOffset = mc.player.rotationYaw;
-                }
+                syncCameraToHost(mc, host);
             }
         } else if (mc.getRenderViewEntity() != mc.player) {
             mc.setRenderViewEntity(mc.player);
@@ -114,9 +120,8 @@ public class ClientEvents {
             return;
         }
 
-        // Chargement par maintien de R (Foudre ou Vide hors possession)
-        boolean chargeable = (ClientState.active == Power.LIGHTNING.getId() || ClientState.active == Power.VOID.getId());
-        if (chargeable) {
+        // Chargement par maintien de R uniquement pour la sphere de Foudre
+        if (ClientState.active == Power.LIGHTNING.getId()) {
             if (KEY_SKILL_1.isKeyDown()) {
                 if (ClientState.sphereCharge < 40) {
                     ClientState.sphereCharge++;
@@ -140,7 +145,33 @@ public class ClientEvents {
         while (KEY_EXIT.isPressed())    { send(PacketAction.EXIT_POSSESS, 0); }
     }
 
-    // ------------------------------------------------------------ Controles (Fatigue / Possession)
+    /** Synchronise en continu l'orientation de la camera avec les mouvements de souris du joueur. */
+    @SubscribeEvent
+    public static void onCameraSetup(EntityViewRenderEvent.CameraSetup event) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.player != null && ClientState.possessedMobId > 0) {
+            Entity host = mc.getRenderViewEntity();
+            if (host != null && host != mc.player) {
+                syncCameraToHost(mc, host);
+            }
+        }
+    }
+
+    private static void syncCameraToHost(Minecraft mc, Entity host) {
+        host.rotationYaw = mc.player.rotationYaw;
+        host.prevRotationYaw = mc.player.prevRotationYaw;
+        host.rotationPitch = mc.player.rotationPitch;
+        host.prevRotationPitch = mc.player.prevRotationPitch;
+        if (host instanceof EntityLivingBase) {
+            EntityLivingBase living = (EntityLivingBase) host;
+            living.rotationYawHead = mc.player.rotationYawHead;
+            living.prevRotationYawHead = mc.player.prevRotationYawHead;
+            living.renderYawOffset = mc.player.rotationYaw;
+            living.prevRenderYawOffset = mc.player.prevRotationYaw;
+        }
+    }
+
+    // ------------------------------------------------------------ Controles (Possession)
 
     @SubscribeEvent
     public static void onInput(InputUpdateEvent event) {
@@ -150,15 +181,15 @@ public class ClientEvents {
                 input.moveForward = 0.7F;
             }
         }
-        // Si le joueur possede un mob, ses touches pilotent le mob et bloquent son propre corps
         if (ClientState.possessedMobId > 0) {
             Minecraft mc = Minecraft.getMinecraft();
             Network.CHANNEL.sendToServer(new PacketPossessInput(
-                    input.moveForward, input.moveStrafe, input.jump,
+                    input.moveForward, input.moveStrafe, input.jump, input.sneak,
                     mc.player.rotationYaw, mc.player.rotationPitch));
             input.moveForward = 0.0F;
             input.moveStrafe = 0.0F;
             input.jump = false;
+            input.sneak = false;
         }
     }
 
@@ -169,12 +200,12 @@ public class ClientEvents {
         BeamAndChargeRenderer.renderWorldEffects(event.getPartialTicks());
     }
 
-    /** Joueur devient noir avec yeux rouges quand Infection est actif. */
+    /** Apparence d'ombre sombre elegante pour le joueur infecte. */
     @SubscribeEvent
     public static void onRenderPlayerPre(RenderPlayerEvent.Pre event) {
         if (event.getEntityPlayer() == Minecraft.getMinecraft().player
                 && ClientState.active == Power.INFECTION.getId()) {
-            GlStateManager.color(0.06F, 0.03F, 0.06F, 1.0F);
+            GlStateManager.color(0.22F, 0.16F, 0.26F, 1.0F);
         }
     }
 
@@ -186,7 +217,22 @@ public class ClientEvents {
         }
     }
 
-    /** Cache la main du joueur pendant qu'il est dans le POV d'un mob possede. */
+    /** Les mobs et boss possedes deviennent aussi noirs avec des yeux rouges lumineux. */
+    @SubscribeEvent
+    public static void onRenderLivingPre(RenderLivingEvent.Pre<?> event) {
+        if (ClientState.possessedMobId > 0 && event.getEntity().getEntityId() == ClientState.possessedMobId) {
+            GlStateManager.color(0.18F, 0.12F, 0.22F, 1.0F);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRenderLivingPost(RenderLivingEvent.Post<?> event) {
+        if (ClientState.possessedMobId > 0 && event.getEntity().getEntityId() == ClientState.possessedMobId) {
+            GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+            RenderInfectedCocoon.renderPossessedMobEyes(event.getEntity(), event.getX(), event.getY(), event.getZ(), event.getPartialRenderTick());
+        }
+    }
+
     @SubscribeEvent
     public static void onRenderHand(RenderHandEvent event) {
         if (ClientState.possessedMobId > 0) {
@@ -194,7 +240,6 @@ public class ClientEvents {
         }
     }
 
-    /** Remplace le rendu de l'arme en 1ere personne par la version avec enchantement bleu electrique. */
     @SubscribeEvent
     public static void onRenderSpecificHand(RenderSpecificHandEvent event) {
         if (event.getHand() != EnumHand.MAIN_HAND || !BlueGlintRenderer.isWeaponChargedClient()) {
@@ -260,34 +305,32 @@ public class ClientEvents {
             texts.add("[" + KEY_SKILL_3.getDisplayName() + "] Surcharge" + (surcharged ? "  " + seconds(ClientState.surchargeTicks) + "s" : ""));
             colors.add(surcharged ? 0xFFE94F : 0xFFFFFF);
 
-            texts.add("[" + KEY_SKILL_4.getDisplayName() + "] Laser");
+            texts.add("[" + KEY_SKILL_4.getDisplayName() + "] Laser" + (surcharged ? " (Illimité)" : ""));
             colors.add(surcharged ? 0x66FF66 : 0x777777);
 
             texts.add("[" + KEY_SKILL_5.getDisplayName() + "] Armes" + (weapons ? "  " + seconds(ClientState.weaponTicks) + "s" : ""));
             colors.add(weapons ? 0x38BDF8 : 0xFFFFFF);
 
         } else if (ClientState.active == Power.VOID.getId()) {
+            boolean walkActive = ClientState.voidWalkTicks > 0;
+
             texts.add("Pouvoir du Vide");
             colors.add(0xC084FC);
 
-            String orb = "[" + KEY_SKILL_1.getDisplayName() + "] Orbe du Néant";
-            if (ClientState.sphereCharge > 0) {
-                orb += "  " + (ClientState.sphereCharge * 100 / 40) + "%";
-            }
-            texts.add(orb);
-            colors.add(ClientState.sphereCharge > 0 ? 0xE879F9 : 0xFFFFFF);
-
-            texts.add("[" + KEY_SKILL_2.getDisplayName() + "] Faille (Téléport)");
+            texts.add("[" + KEY_SKILL_1.getDisplayName() + "] Déchirure Spatiale");
             colors.add(0xFFFFFF);
 
-            texts.add("[" + KEY_SKILL_3.getDisplayName() + "] Singularité");
+            texts.add("[" + KEY_SKILL_2.getDisplayName() + "] Transposition");
             colors.add(0xFFFFFF);
 
-            texts.add("[" + KEY_SKILL_4.getDisplayName() + "] Rayon du Néant");
+            texts.add("[" + KEY_SKILL_3.getDisplayName() + "] Puits Gravitationnel");
             colors.add(0xFFFFFF);
 
-            texts.add("[" + KEY_SKILL_5.getDisplayName() + "] Pas Astral");
+            texts.add("[" + KEY_SKILL_4.getDisplayName() + "] Stase Dimensionnelle");
             colors.add(0xFFFFFF);
+
+            texts.add("[" + KEY_SKILL_5.getDisplayName() + "] Marche du Néant" + (walkActive ? "  " + seconds(ClientState.voidWalkTicks) + "s" : ""));
+            colors.add(walkActive ? 0xE879F9 : 0xFFFFFF);
 
         } else if (ClientState.active == Power.INFECTION.getId()) {
             Entity host = (ClientState.possessedMobId > 0) ? mc.world.getEntityByID(ClientState.possessedMobId) : null;
@@ -299,18 +342,18 @@ public class ClientEvents {
                 texts.add("[" + KEY_SKILL_1.getDisplayName() + "] " + getMobSkill1Name(mob));
                 colors.add(0xFFFFFF);
 
-                texts.add("[" + KEY_SKILL_2.getDisplayName() + "] " + getMobSkill2Name(mob));
-                colors.add(0xFFFFFF);
-
-                texts.add("[" + KEY_SKILL_3.getDisplayName() + "] Onde infectieuse");
-                colors.add(0xFFFFFF);
+                String skill2 = getMobSkill2Name(mob);
+                if (skill2 != null) {
+                    texts.add("[" + KEY_SKILL_2.getDisplayName() + "] " + skill2);
+                    colors.add(0xFFFFFF);
+                }
 
                 texts.add("[" + KEY_EXIT.getDisplayName() + "] Quitter (tue l'hôte)");
                 colors.add(0xFCA5A5);
             } else {
                 texts.add("Infection (Forme d'ombre)");
                 colors.add(0xEF4444);
-                texts.add("Clic droit ou [" + KEY_SKILL_1.getDisplayName() + "] sur un mob");
+                texts.add("Clic droit ou [" + KEY_SKILL_1.getDisplayName() + "] sur un mob/boss");
                 colors.add(0xFFFFFF);
             }
         }
@@ -334,19 +377,27 @@ public class ClientEvents {
     }
 
     private static String getMobSkill1Name(EntityLivingBase mob) {
-        if (mob instanceof EntityCreeper) return "Détonation (Suicide)";
-        if (mob instanceof EntitySkeleton) return "Tir de flèche";
-        if (mob instanceof EntityBlaze) return "Boule de feu";
-        if (mob instanceof EntityWitch) return "Potion de poison";
-        return "Attaque principale";
+        if (mob instanceof EntityDragon)   return "Boule de feu du Dragon";
+        if (mob instanceof EntityWither)   return "Crâne de Wither";
+        if (mob instanceof EntityCreeper)  return "Explosion (Suicide)";
+        if (mob instanceof EntitySkeleton || mob instanceof EntityStray) return "Tir à l'arc";
+        if (mob instanceof EntityBlaze)    return "Boule de feu";
+        if (mob instanceof EntityGhast)    return "Boule explosive";
+        if (mob instanceof EntityWitch)    return "Potion de dégâts";
+        if (mob instanceof EntityGuardian) return "Rayon laser marin";
+        if (mob instanceof EntityShulker)  return "Projectile lévitant";
+        if (mob instanceof EntityEvoker)   return "Mâchoires d'évocateur";
+        return "Attaque de mêlée";
     }
 
     private static String getMobSkill2Name(EntityLivingBase mob) {
-        if (mob instanceof EntityEnderman) return "Téléportation";
-        if (mob instanceof EntitySkeleton) return "Salve triple";
-        if (mob instanceof EntityWitch) return "Potion de soin";
-        if (mob instanceof EntityCreeper) return "Sifflement paralysant";
-        return "Bond / Ruée";
+        if (mob instanceof EntityDragon)   return "Charge aérienne";
+        if (mob instanceof EntityWither)   return "Crâne bleu perforant";
+        if (mob instanceof EntityEnderman || mob instanceof EntityShulker) return "Téléportation";
+        if (mob instanceof EntityWitch)    return "Potion de soin";
+        if (mob instanceof EntityEvoker)   return "Invoquer des Vex";
+        if (mob instanceof EntitySpider || mob instanceof EntitySlime || mob instanceof EntityMagmaCube) return "Bond / Grand saut";
+        return null;
     }
 
     private static int seconds(int ticks) {
