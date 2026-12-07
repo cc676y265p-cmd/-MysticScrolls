@@ -13,17 +13,20 @@ public class PacketSync implements IMessage {
     public int surchargeTicks;
     public int weaponTicks;
     public int strikeCdTicks;
+    public int voidWalkTicks;
     public int possessedMobId;
     public boolean openGui;
 
     public PacketSync() {}
 
-    public PacketSync(int active, int unlocked, int surchargeTicks, int weaponTicks, int strikeCdTicks, int possessedMobId, boolean openGui) {
+    public PacketSync(int active, int unlocked, int surchargeTicks, int weaponTicks,
+                      int strikeCdTicks, int voidWalkTicks, int possessedMobId, boolean openGui) {
         this.active = active;
         this.unlocked = unlocked;
         this.surchargeTicks = surchargeTicks;
         this.weaponTicks = weaponTicks;
         this.strikeCdTicks = strikeCdTicks;
+        this.voidWalkTicks = voidWalkTicks;
         this.possessedMobId = possessedMobId;
         this.openGui = openGui;
     }
@@ -35,6 +38,7 @@ public class PacketSync implements IMessage {
         surchargeTicks = buf.readInt();
         weaponTicks = buf.readInt();
         strikeCdTicks = buf.readInt();
+        voidWalkTicks = buf.readInt();
         possessedMobId = buf.readInt();
         openGui = buf.readBoolean();
     }
@@ -46,6 +50,7 @@ public class PacketSync implements IMessage {
         buf.writeInt(surchargeTicks);
         buf.writeInt(weaponTicks);
         buf.writeInt(strikeCdTicks);
+        buf.writeInt(voidWalkTicks);
         buf.writeInt(possessedMobId);
         buf.writeBoolean(openGui);
     }
@@ -57,4 +62,3 @@ public class PacketSync implements IMessage {
             return null;
         }
     }
-}
