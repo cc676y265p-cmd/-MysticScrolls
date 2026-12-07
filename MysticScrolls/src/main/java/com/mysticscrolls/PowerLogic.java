@@ -1,37 +1,52 @@
 package com.mysticscrolls;
 
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 import com.mysticscrolls.entity.EntityElectricBall;
 import com.mysticscrolls.entity.EntityInfectedCocoon;
-import com.mysticscrolls.entity.EntityVoidOrb;
 import com.mysticscrolls.entity.EntityVoidSingularity;
 import com.mysticscrolls.network.Network;
 import com.mysticscrolls.network.PacketAction;
 import com.mysticscrolls.network.PacketBeam;
 import com.mysticscrolls.network.PacketSync;
 
-import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.boss.EntityDragon;
 import net.minecraft.entity.boss.EntityWither;
 import net.minecraft.entity.effect.EntityLightningBolt;
+import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.item.EntityXPOrb;
 import net.minecraft.entity.monster.EntityBlaze;
 import net.minecraft.entity.monster.EntityCreeper;
+import net.minecraft.entity.monster.EntityElderGuardian;
 import net.minecraft.entity.monster.EntityEnderman;
-import net.minecraft.entity.monster.EntityIronGolem;
+import net.minecraft.entity.monster.EntityEvoker;
+import net.minecraft.entity.monster.EntityGhast;
+import net.minecraft.entity.monster.EntityGuardian;
+import net.minecraft.entity.monster.EntityMagmaCube;
+import net.minecraft.entity.monster.EntityShulker;
 import net.minecraft.entity.monster.EntitySkeleton;
+import net.minecraft.entity.monster.EntitySlime;
+import net.minecraft.entity.monster.EntitySnowman;
 import net.minecraft.entity.monster.EntitySpider;
+import net.minecraft.entity.monster.EntityStray;
+import net.minecraft.entity.monster.EntityVex;
 import net.minecraft.entity.monster.EntityWitch;
-import net.minecraft.entity.monster.EntityZombie;
+import net.minecraft.entity.passive.EntityLlama;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.entity.projectile.EntityDragonFireball;
+import net.minecraft.entity.projectile.EntityEvokerFangs;
 import net.minecraft.entity.projectile.EntityLargeFireball;
+import net.minecraft.entity.projectile.EntityLlamaSpit;
 import net.minecraft.entity.projectile.EntityPotion;
+import net.minecraft.entity.projectile.EntityShulkerBullet;
+import net.minecraft.entity.projectile.EntitySmallFireball;
+import net.minecraft.entity.projectile.EntitySnowball;
 import net.minecraft.entity.projectile.EntityTippedArrow;
+import net.minecraft.entity.projectile.EntityWitherSkull;
 import net.minecraft.init.Items;
 import net.minecraft.init.MobEffects;
 import net.minecraft.init.PotionTypes;
@@ -40,6 +55,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.potion.PotionUtils;
 import net.minecraft.util.DamageSource;
+import net.minecraft.util.EnumFacing;
 import net.minecraft.util.EnumHand;
 import net.minecraft.util.EnumParticleTypes;
 import net.minecraft.util.SoundCategory;
@@ -54,10 +70,9 @@ import net.minecraftforge.fml.common.network.NetworkRegistry;
 
 public final class PowerLogic {
 
-    public static final int SURCHARGE_TICKS = 20 * 20;   // 20 s
-    public static final int WEAPONS_TICKS   = 60 * 20;   // 60 s
-    public static final int FATIGUE_TICKS   = 30 * 20;   // 30 s
-    public static final int STRIKE_CD_TICKS = 30 * 20;   // 30 s cooldown foudre ciblee
+    public static final int SURCHARGE_TICKS = 20 * 20;  // 20 s de surcharge
+    public static final int WEAPONS_TICKS   = 60 * 20;  // 60 s d'armes chargees
+    public static final int STRIKE_CD_TICKS = 10 * 20;  // 10 s (reduit depuis 30 s)
 
     private PowerLogic() {}
 
@@ -70,6 +85,7 @@ public final class PowerLogic {
                 PlayerPowers.timerLeft(player, "surcharge"),
                 PlayerPowers.timerLeft(player, "weapons"),
                 PlayerPowers.timerLeft(player, "cd_strike"),
+                PlayerPowers.timerLeft(player, "void_walk"),
                 PlayerPowers.getPossessedMobId(player),
                 openGui);
         Network.CHANNEL.sendTo(packet, player);
@@ -114,11 +130,11 @@ public final class PowerLogic {
             }
         } else if (active == Power.VOID) {
             switch (type) {
-                case PacketAction.SKILL_1: voidOrb(player, value); break;
-                case PacketAction.SKILL_2: voidBlink(player); break;
+                case PacketAction.SKILL_1: voidRiftSlash(player); break;
+                case PacketAction.SKILL_2: voidSwapOrBlink(player); break;
                 case PacketAction.SKILL_3: voidSingularity(player); break;
-                case PacketAction.SKILL_4: voidBeam(player); break;
-                case PacketAction.SKILL_5: voidAstralStep(player); break;
+                case PacketAction.SKILL_4: voidStasis(player); break;
+                case PacketAction.SKILL_5: voidWalk(player); break;
                 default: break;
             }
         } else if (active == Power.INFECTION) {
@@ -126,7 +142,6 @@ public final class PowerLogic {
                 switch (type) {
                     case PacketAction.SKILL_1: mobAttackPrimary(player); break;
                     case PacketAction.SKILL_2: mobAttackSecondary(player); break;
-                    case PacketAction.SKILL_3: mobAttackSpecial(player); break;
                     case PacketAction.EXIT_POSSESS: endPossession(player, true); break;
                     default: break;
                 }
@@ -167,7 +182,7 @@ public final class PowerLogic {
 
         player.world.playSound(null, player.posX, player.posY, player.posZ,
                 SoundEvents.ENTITY_SNOWBALL_THROW, SoundCategory.PLAYERS, 1.0F, 0.6F + charge * 0.4F);
-        PlayerPowers.setTimer(player, "cd_sphere", 12);
+        PlayerPowers.setTimer(player, "cd_sphere", 8);
     }
 
     private static void strike(EntityPlayerMP player) {
@@ -190,11 +205,11 @@ public final class PowerLogic {
     private static void selfCharge(EntityPlayerMP player) {
         if (PlayerPowers.timerLeft(player, "cd_self") > 0) return;
         WorldServer world = player.getServerWorld();
-        // effectOnly = true : eclair visuel directement sur le joueur, 0 degat et 0 feu
+        // Eclair purement visuel sur le joueur (0 degat, 0 feu)
         world.addWeatherEffect(new EntityLightningBolt(world, player.posX, player.posY, player.posZ, true));
         PlayerPowers.setTimer(player, "surcharge", SURCHARGE_TICKS);
-        PlayerPowers.setTimer(player, "cd_self", 100);
-        msg(player, "Surchargé ! Laser disponible pendant 20 s");
+        PlayerPowers.setTimer(player, "cd_self", 60);
+        msg(player, "Surchargé ! Lasers illimités pendant 20 s");
         sync(player, false);
     }
 
@@ -203,10 +218,12 @@ public final class PowerLogic {
             msg(player, "Il faut d'abord se surcharger");
             return;
         }
+        if (PlayerPowers.timerLeft(player, "cd_laser") > 0) {
+            return;
+        }
         WorldServer world = player.getServerWorld();
         Vec3d eye = player.getPositionEyes(1.0F);
         Vec3d look = player.getLook(1.0F);
-        // Point de depart decale legerement vers la main droite/torse du joueur
         Vec3d right = look.crossProduct(new Vec3d(0.0D, 1.0D, 0.0D)).normalize();
         Vec3d start = eye.add(look.scale(0.6D)).add(right.scale(0.28D)).add(0.0D, -0.25D, 0.0D);
         Vec3d far = eye.add(look.scale(48.0D));
@@ -215,8 +232,7 @@ public final class PowerLogic {
         Vec3d end = hit != null ? hit.hitVec : far;
         double length = eye.distanceTo(end);
 
-        // Envoi du vrai faisceau 3D aux joueurs proches (aucun eclair tombant du ciel)
-        sendBeam(world, start, end, PacketBeam.TYPE_LIGHTNING, 14);
+        sendBeam(world, start, end, PacketBeam.TYPE_LIGHTNING, 12);
 
         Set<Entity> alreadyHit = new HashSet<Entity>();
         for (double d = 0.5D; d <= length; d += 0.5D) {
@@ -224,9 +240,9 @@ public final class PowerLogic {
             AxisAlignedBB box = new AxisAlignedBB(pt.x - 0.8D, pt.y - 0.8D, pt.z - 0.8D, pt.x + 0.8D, pt.y + 0.8D, pt.z + 0.8D);
             for (EntityLivingBase victim : world.getEntitiesWithinAABB(EntityLivingBase.class, box)) {
                 if (victim == player || !alreadyHit.add(victim)) continue;
-                victim.attackEntityFrom(DamageSource.causePlayerDamage(player), 22.0F);
-                victim.setFire(5);
-                victim.addPotionEffect(new PotionEffect(ModPotions.ELECTROCUTION, 200, 1));
+                victim.attackEntityFrom(DamageSource.causePlayerDamage(player), 20.0F);
+                victim.setFire(4);
+                victim.addPotionEffect(new PotionEffect(ModPotions.ELECTROCUTION, 160, 1));
             }
         }
 
@@ -236,204 +252,237 @@ public final class PowerLogic {
             for (EntityLivingBase victim : world.getEntitiesWithinAABB(EntityLivingBase.class, zone)) {
                 if (victim == player || !alreadyHit.add(victim)) continue;
                 victim.attackEntityFrom(DamageSource.causePlayerDamage(player), 8.0F);
-                victim.addPotionEffect(new PotionEffect(ModPotions.ELECTROCUTION, 120, 0));
+                victim.addPotionEffect(new PotionEffect(ModPotions.ELECTROCUTION, 100, 0));
             }
         }
 
         world.playSound(null, player.posX, player.posY, player.posZ,
-                SoundEvents.ENTITY_LIGHTNING_THUNDER, SoundCategory.PLAYERS, 2.0F, 1.6F);
+                SoundEvents.ENTITY_LIGHTNING_THUNDER, SoundCategory.PLAYERS, 1.6F, 1.7F);
         world.playSound(null, player.posX, player.posY, player.posZ,
-                SoundEvents.ENTITY_GENERIC_EXPLODE, SoundCategory.PLAYERS, 1.0F, 1.8F);
+                SoundEvents.ENTITY_GENERIC_EXPLODE, SoundCategory.PLAYERS, 0.8F, 1.9F);
 
-        player.addPotionEffect(new PotionEffect(ModPotions.STATIC_FATIGUE, FATIGUE_TICKS, 0));
-        PlayerPowers.setTimer(player, "surcharge", 0);
-        PlayerPowers.setTimer(player, "cd_self", 200);
-        msg(player, "Laser ! Fatigue statique pendant 30 s");
-        sync(player, false);
+        // Aucun ralentissement + la surcharge reste active pour tirer d'autres lasers
+        PlayerPowers.setTimer(player, "cd_laser", 20);
     }
 
     private static void chargeWeapons(EntityPlayerMP player) {
         if (PlayerPowers.timerLeft(player, "cd_weapons") > 0) return;
         PlayerPowers.setTimer(player, "weapons", WEAPONS_TICKS);
-        PlayerPowers.setTimer(player, "cd_weapons", 40);
+        PlayerPowers.setTimer(player, "cd_weapons", 20);
         player.world.playSound(null, player.posX, player.posY, player.posZ,
                 SoundEvents.ENTITY_LIGHTNING_IMPACT, SoundCategory.PLAYERS, 0.7F, 1.8F);
-        msg(player, "Armes chargées (aura bleue) pendant 60 s");
+        msg(player, "Halo électrique actif sur les armes (60 s)");
         sync(player, false);
     }
 
     // ==================================================================
-    // 2. POUVOIR DU VIDE
+    // 2. POUVOIR DU VIDE (DISTORSION SPATIALE & GRAVITE)
     // ==================================================================
 
-    private static void voidOrb(EntityPlayerMP player, int chargeTicks) {
-        if (PlayerPowers.timerLeft(player, "cd_void_orb") > 0) return;
-        int c = MathHelper.clamp(chargeTicks, 1, 40);
-        float charge = c / 40.0F;
+    /** [R] Dechirure Spatiale : tranche l'espace, attire les ennemis et aspire le butin. */
+    private static void voidRiftSlash(EntityPlayerMP player) {
+        if (PlayerPowers.timerLeft(player, "cd_void_slash") > 0) return;
+        WorldServer world = player.getServerWorld();
+        Vec3d eye = player.getPositionEyes(1.0F);
+        Vec3d look = player.getLook(1.0F);
+        Vec3d right = look.crossProduct(new Vec3d(0.0D, 1.0D, 0.0D)).normalize();
 
-        EntityVoidOrb orb = new EntityVoidOrb(player.world, player);
-        orb.setCharge(charge);
-        orb.shoot(player, player.rotationPitch, player.rotationYaw, 0.0F, 1.1F + charge * 0.7F, 0.0F);
-        player.world.spawnEntity(orb);
+        // Trace une entaille diagonale dans l'espace devant le joueur
+        Vec3d center = eye.add(look.scale(4.5D));
+        Vec3d slashStart = center.subtract(right.scale(2.6D)).add(0.0D, 1.4D, 0.0D);
+        Vec3d slashEnd   = center.add(right.scale(2.6D)).add(0.0D, -1.4D, 0.0D);
+        sendBeam(world, slashStart, slashEnd, PacketBeam.TYPE_VOID_SLASH, 10);
 
-        player.world.playSound(null, player.posX, player.posY, player.posZ,
-                SoundEvents.ENTITY_ENDERMEN_TELEPORT, SoundCategory.PLAYERS, 1.0F, 0.7F);
-        PlayerPowers.setTimer(player, "cd_void_orb", 20);
+        AxisAlignedBB zone = new AxisAlignedBB(eye.x, eye.y, eye.z, eye.x, eye.y, eye.z)
+                .expand(look.x * 16.0D, look.y * 16.0D, look.z * 16.0D).grow(2.5D);
+
+        for (Entity e : world.getEntitiesWithinAABBExcludingEntity(player, zone)) {
+            if (e instanceof EntityLivingBase) {
+                EntityLivingBase target = (EntityLivingBase) e;
+                target.attackEntityFrom(DamageSource.causeIndirectMagicDamage(player, player), 12.0F);
+                target.addPotionEffect(new PotionEffect(MobEffects.WITHER, 80, 1));
+                // Attire la cible vers le joueur
+                target.motionX = (player.posX - target.posX) * 0.25D;
+                target.motionY = 0.25D;
+                target.motionZ = (player.posZ - target.posZ) * 0.25D;
+                target.velocityChanged = true;
+            } else if (e instanceof EntityItem || e instanceof EntityXPOrb) {
+                // Teleporte le butin directement sur le joueur
+                e.setPositionAndUpdate(player.posX, player.posY + 0.5D, player.posZ);
+            }
+        }
+
+        world.playSound(null, player.posX, player.posY, player.posZ,
+                SoundEvents.ENTITY_ENDERMEN_TELEPORT, SoundCategory.PLAYERS, 1.2F, 1.6F);
+        PlayerPowers.setTimer(player, "cd_void_slash", 18);
     }
 
-    private static void voidBlink(EntityPlayerMP player) {
-        int left = PlayerPowers.timerLeft(player, "cd_void_blink");
+    /** [G] Transposition : echange de place avec une entite ou traverse les murs. */
+    private static void voidSwapOrBlink(EntityPlayerMP player) {
+        int left = PlayerPowers.timerLeft(player, "cd_void_swap");
         if (left > 0) {
-            msg(player, "Faille en recharge (" + ((left + 19) / 20) + " s)");
+            msg(player, "Transposition en recharge (" + ((left + 19) / 20) + " s)");
             return;
         }
         WorldServer world = player.getServerWorld();
         Vec3d eye = player.getPositionEyes(1.0F);
         Vec3d look = player.getLook(1.0F);
-        Vec3d far = eye.add(look.scale(22.0D));
+        Vec3d far = eye.add(look.scale(24.0D));
 
-        RayTraceResult hit = world.rayTraceBlocks(eye, far, false, true, false);
-        Vec3d dest = hit != null ? hit.hitVec.subtract(look.scale(1.2D)) : far;
-        BlockPos pos = new BlockPos(dest.x, dest.y, dest.z);
-        if (!world.isAirBlock(pos) || !world.isAirBlock(pos.up())) {
-            pos = pos.up();
+        // 1. Cherche une entite vivante sur la ligne de visee pour echanger de place
+        EntityLivingBase swapTarget = findLookedLiving(player, 24.0D);
+        if (swapTarget != null) {
+            double px = player.posX, py = player.posY, pz = player.posZ;
+            double tx = swapTarget.posX, ty = swapTarget.posY, tz = swapTarget.posZ;
+
+            world.spawnParticle(EnumParticleTypes.PORTAL, px, py + 1.0D, pz, 40, 0.5D, 0.8D, 0.5D, 0.2D);
+            world.spawnParticle(EnumParticleTypes.PORTAL, tx, ty + 1.0D, tz, 40, 0.5D, 0.8D, 0.5D, 0.2D);
+
+            player.setPositionAndUpdate(tx, ty, tz);
+            swapTarget.setPositionAndUpdate(px, py, pz);
+            swapTarget.addPotionEffect(new PotionEffect(MobEffects.BLINDNESS, 60, 0));
+            swapTarget.addPotionEffect(new PotionEffect(MobEffects.SLOWNESS, 60, 2));
+
+            world.playSound(null, tx, ty, tz, SoundEvents.ENTITY_ENDERMEN_TELEPORT, SoundCategory.PLAYERS, 1.3F, 0.8F);
+            msg(player, "Transposition avec " + swapTarget.getName() + " !");
+            PlayerPowers.setTimer(player, "cd_void_swap", 80); // 4 s
+            return;
         }
 
-        world.spawnParticle(EnumParticleTypes.PORTAL, player.posX, player.posY + 1.0D, player.posZ, 40, 0.5D, 0.8D, 0.5D, 0.2D);
+        // 2. Sinon, traverse l'espace / les obstacles jusqu'a 16 blocs
+        Vec3d dest = eye.add(look.scale(14.0D));
+        BlockPos pos = new BlockPos(dest.x, dest.y, dest.z);
+        for (int i = 0; i < 6; i++) {
+            if (world.isAirBlock(pos) && world.isAirBlock(pos.up())) break;
+            pos = pos.up();
+        }
+        world.spawnParticle(EnumParticleTypes.PORTAL, player.posX, player.posY + 1.0D, player.posZ, 35, 0.5D, 0.8D, 0.5D, 0.2D);
         player.setPositionAndUpdate(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D);
         player.fallDistance = 0.0F;
-        player.addPotionEffect(new PotionEffect(MobEffects.INVISIBILITY, 30, 0, false, false));
-        player.addPotionEffect(new PotionEffect(MobEffects.SPEED, 40, 1, false, false));
-        world.spawnParticle(EnumParticleTypes.PORTAL, player.posX, player.posY + 1.0D, player.posZ, 40, 0.5D, 0.8D, 0.5D, 0.2D);
-        world.playSound(null, player.posX, player.posY, player.posZ,
-                SoundEvents.ENTITY_ENDERMEN_TELEPORT, SoundCategory.PLAYERS, 1.2F, 1.1F);
-
-        PlayerPowers.setTimer(player, "cd_void_blink", 140); // 7 s
+        world.playSound(null, player.posX, player.posY, player.posZ, SoundEvents.ENTITY_ENDERMEN_TELEPORT, SoundCategory.PLAYERS, 1.2F, 1.2F);
+        PlayerPowers.setTimer(player, "cd_void_swap", 80);
     }
 
+    /** [V] Puits Gravitationnel : ouvre un trou noir qui attire et ecrase les ennemis. */
     private static void voidSingularity(EntityPlayerMP player) {
         int left = PlayerPowers.timerLeft(player, "cd_void_sing");
         if (left > 0) {
-            msg(player, "Singularité en recharge (" + ((left + 19) / 20) + " s)");
+            msg(player, "Puits gravitationnel en recharge (" + ((left + 19) / 20) + " s)");
             return;
         }
-        RayTraceResult target = player.rayTrace(32.0D, 1.0F);
+        RayTraceResult target = player.rayTrace(28.0D, 1.0F);
         Vec3d pos = (target != null && target.typeOfHit != RayTraceResult.Type.MISS)
                 ? target.hitVec.add(0.0D, 1.5D, 0.0D)
-                : player.getPositionEyes(1.0F).add(player.getLook(1.0F).scale(10.0D));
+                : player.getPositionEyes(1.0F).add(player.getLook(1.0F).scale(9.0D));
 
         WorldServer world = player.getServerWorld();
         EntityVoidSingularity sing = new EntityVoidSingularity(world, player);
         sing.setPosition(pos.x, pos.y, pos.z);
         world.spawnEntity(sing);
 
-        world.playSound(null, pos.x, pos.y, pos.z,
-                SoundEvents.ENTITY_WITHER_SPAWN, SoundCategory.PLAYERS, 0.8F, 1.6F);
-        PlayerPowers.setTimer(player, "cd_void_sing", 360); // 18 s
-        msg(player, "Singularité ouverte !");
+        world.playSound(null, pos.x, pos.y, pos.z, SoundEvents.ENTITY_WITHER_SPAWN, SoundCategory.PLAYERS, 0.7F, 1.8F);
+        PlayerPowers.setTimer(player, "cd_void_sing", 200); // 10 s
+        msg(player, "Puits gravitationnel ouvert !");
     }
 
-    private static void voidBeam(EntityPlayerMP player) {
-        int left = PlayerPowers.timerLeft(player, "cd_void_beam");
+    /** [B] Stase Dimensionnelle : fige les ennemis en apesanteur puis les ecrase au sol. */
+    private static void voidStasis(EntityPlayerMP player) {
+        int left = PlayerPowers.timerLeft(player, "cd_void_stasis");
         if (left > 0) {
-            msg(player, "Rayon du Vide en recharge (" + ((left + 19) / 20) + " s)");
+            msg(player, "Stase en recharge (" + ((left + 19) / 20) + " s)");
             return;
         }
         WorldServer world = player.getServerWorld();
-        Vec3d eye = player.getPositionEyes(1.0F);
-        Vec3d look = player.getLook(1.0F);
-        Vec3d right = look.crossProduct(new Vec3d(0.0D, 1.0D, 0.0D)).normalize();
-        Vec3d start = eye.add(look.scale(0.6D)).add(right.scale(0.28D)).add(0.0D, -0.25D, 0.0D);
-        Vec3d far = eye.add(look.scale(40.0D));
-
-        RayTraceResult hit = world.rayTraceBlocks(eye, far, false, true, false);
-        Vec3d end = hit != null ? hit.hitVec : far;
-        double length = eye.distanceTo(end);
-
-        sendBeam(world, start, end, PacketBeam.TYPE_VOID, 14);
-
-        Set<Entity> alreadyHit = new HashSet<Entity>();
-        float healed = 0.0F;
-        for (double d = 0.5D; d <= length; d += 0.5D) {
-            Vec3d pt = eye.add(look.scale(d));
-            AxisAlignedBB box = new AxisAlignedBB(pt.x - 0.75D, pt.y - 0.75D, pt.z - 0.75D, pt.x + 0.75D, pt.y + 0.75D, pt.z + 0.75D);
-            for (EntityLivingBase victim : world.getEntitiesWithinAABB(EntityLivingBase.class, box)) {
-                if (victim == player || !alreadyHit.add(victim)) continue;
-                victim.attackEntityFrom(DamageSource.causeIndirectMagicDamage(player, player), 16.0F);
-                victim.addPotionEffect(new PotionEffect(MobEffects.WITHER, 100, 1));
-                healed += 2.0F;
-            }
+        AxisAlignedBB area = player.getEntityBoundingBox().grow(10.0D);
+        int count = 0;
+        for (EntityLivingBase target : world.getEntitiesWithinAABB(EntityLivingBase.class, area)) {
+            if (target == player) continue;
+            // Marque l'entite en stase pendant 80 ticks (4 s)
+            target.getEntityData().setLong("mystic_stasis_until", world.getTotalWorldTime() + 80L);
+            target.motionY = 0.35D;
+            target.velocityChanged = true;
+            count++;
         }
-        if (healed > 0.0F) {
-            player.heal(Math.min(healed, 8.0F));
-        }
-
-        world.playSound(null, player.posX, player.posY, player.posZ,
-                SoundEvents.ENTITY_ENDERDRAGON_GROWL, SoundCategory.PLAYERS, 1.2F, 1.5F);
-        PlayerPowers.setTimer(player, "cd_void_beam", 300); // 15 s
+        world.spawnParticle(EnumParticleTypes.DRAGON_BREATH, player.posX, player.posY + 1.0D, player.posZ, 60, 4.0D, 1.5D, 4.0D, 0.05D);
+        world.playSound(null, player.posX, player.posY, player.posZ, SoundEvents.ENTITY_ILLAGER_CAST_SPELL, SoundCategory.PLAYERS, 1.3F, 0.5F);
+        PlayerPowers.setTimer(player, "cd_void_stasis", 220); // 11 s
+        msg(player, count > 0 ? ("Stase dimensionnelle (" + count + " cibles figées)") : "Onde de stase libérée");
     }
 
-    private static void voidAstralStep(EntityPlayerMP player) {
-        if (PlayerPowers.timerLeft(player, "cd_void_astral") > 0) return;
-        PlayerPowers.setTimer(player, "void_astral", 200); // 10 s
-        PlayerPowers.setTimer(player, "cd_void_astral", 400); // 20 s
-        player.addPotionEffect(new PotionEffect(MobEffects.LEVITATION, 35, 1, false, false));
-        player.addPotionEffect(new PotionEffect(MobEffects.JUMP_BOOST, 200, 3, false, false));
+    /** [N] Marche du Neant : vol libre intangible pendant 8 secondes. */
+    private static void voidWalk(EntityPlayerMP player) {
+        int left = PlayerPowers.timerLeft(player, "cd_void_walk");
+        if (left > 0) {
+            msg(player, "Marche du Néant en recharge (" + ((left + 19) / 20) + " s)");
+            return;
+        }
+        PlayerPowers.setTimer(player, "void_walk", 160);    // 8 s
+        PlayerPowers.setTimer(player, "cd_void_walk", 240); // 12 s
+        player.capabilities.allowFlying = true;
+        player.capabilities.isFlying = true;
+        player.sendPlayerAbilities();
+        player.addPotionEffect(new PotionEffect(MobEffects.INVISIBILITY, 160, 0, false, false));
         player.world.playSound(null, player.posX, player.posY, player.posZ,
-                SoundEvents.ENTITY_ILLAGER_CAST_SPELL, SoundCategory.PLAYERS, 1.0F, 0.6F);
-        msg(player, "Pas Astral activé (10 s)");
+                SoundEvents.ENTITY_ENDERDRAGON_FLAP, SoundCategory.PLAYERS, 1.1F, 0.6F);
+        msg(player, "Marche du Néant activée (8 s de vol astral)");
+        sync(player, false);
     }
 
-    // ==================================================================
-    // 3. POUVOIR DE L'INFECTION (POSSESSION + COCON)
-    // ==================================================================
-
-    private static void tryPossessLookedMob(EntityPlayerMP player) {
+    private static EntityLivingBase findLookedLiving(EntityPlayerMP player, double maxDist) {
         Vec3d eye = player.getPositionEyes(1.0F);
         Vec3d look = player.getLook(1.0F);
-        Vec3d far = eye.add(look.scale(10.0D));
-        AxisAlignedBB searchBox = player.getEntityBoundingBox().expand(look.x * 10.0D, look.y * 10.0D, look.z * 10.0D).grow(1.0D);
+        Vec3d far = eye.add(look.scale(maxDist));
+        AxisAlignedBB searchBox = player.getEntityBoundingBox().expand(look.x * maxDist, look.y * maxDist, look.z * maxDist).grow(1.0D);
 
-        EntityLiving bestTarget = null;
-        double bestDist = 10.0D;
+        EntityLivingBase best = null;
+        double bestDist = maxDist;
         for (Entity e : player.world.getEntitiesWithinAABBExcludingEntity(player, searchBox)) {
-            if (!(e instanceof EntityLiving)) continue;
-            if (e instanceof EntityDragon || e instanceof EntityWither || e instanceof EntityInfectedCocoon) continue;
-            AxisAlignedBB bb = e.getEntityBoundingBox().grow(0.3D);
+            if (!(e instanceof EntityLivingBase) || e instanceof EntityInfectedCocoon) continue;
+            AxisAlignedBB bb = e.getEntityBoundingBox().grow(0.35D);
             RayTraceResult intercept = bb.calculateIntercept(eye, far);
             if (intercept != null) {
-                double dist = eye.distanceTo(intercept.hitVec);
-                if (dist < bestDist) {
-                    bestDist = dist;
-                    bestTarget = (EntityLiving) e;
+                double d = eye.distanceTo(intercept.hitVec);
+                if (d < bestDist) {
+                    bestDist = d;
+                    best = (EntityLivingBase) e;
                 }
             }
         }
-        if (bestTarget != null) {
-            startPossession(player, bestTarget);
+        return best;
+    }
+
+    // ==================================================================
+    // 3. POUVOIR DE L'INFECTION (POSSESSION DE MOBS & BOSS + COCON)
+    // ==================================================================
+
+    private static void tryPossessLookedMob(EntityPlayerMP player) {
+        EntityLivingBase target = findLookedLiving(player, 14.0D);
+        if (target instanceof EntityLiving) {
+            startPossession(player, (EntityLiving) target);
         } else {
-            msg(player, "Vise une créature à moins de 10 blocs");
+            msg(player, "Vise une créature ou un boss à moins de 14 blocs");
         }
     }
 
     public static void startPossession(EntityPlayerMP player, EntityLiving target) {
         if (PlayerPowers.isPossessing(player)) return;
-        if (target == null || !target.isEntityAlive() || target instanceof EntityDragon || target instanceof EntityWither) {
+        if (target == null || !target.isEntityAlive()) {
             return;
         }
 
         WorldServer world = player.getServerWorld();
-        // Creation du cocon infecte a la position exacte du joueur
         EntityInfectedCocoon cocoon = new EntityInfectedCocoon(world, player, target);
         cocoon.setPosition(player.posX, player.posY, player.posZ);
         world.spawnEntity(cocoon);
 
-        // Desactive l'IA autonome du mob pour que le joueur le controle totalement
+        // Desactive l'IA autonome du mob/boss
         target.setAttackTarget(null);
         target.getNavigator().clearPath();
         target.enablePersistence();
+        if (target instanceof EntityDragon) {
+            ((EntityDragon) target).setNoAI(true);
+        }
 
-        // Immobilise le corps du joueur dans le cocon
         player.setInvisible(true);
         player.setEntityInvulnerable(true);
 
@@ -462,10 +511,12 @@ public final class PowerLogic {
             cocoonEntity.setDead();
         }
 
-        // Le mob meurt obligatoirement a la fin de la transformation
         Entity mobEntity = world.getEntityByID(mobId);
         if (mobEntity instanceof EntityLivingBase && mobEntity.isEntityAlive() && killHost) {
             EntityLivingBase living = (EntityLivingBase) mobEntity;
+            if (living instanceof EntityDragon) {
+                ((EntityDragon) living).setNoAI(false);
+            }
             living.attackEntityFrom(DamageSource.causePlayerDamage(player), Float.MAX_VALUE);
             if (living.isEntityAlive()) {
                 living.setHealth(0.0F);
@@ -485,7 +536,7 @@ public final class PowerLogic {
         return (e instanceof EntityLiving && e.isEntityAlive()) ? (EntityLiving) e : null;
     }
 
-    // ---- Attaques du mob possede ----
+    // ---- Vraies attaques et capacites vanilla du mob/boss possede ----
 
     private static void mobAttackPrimary(EntityPlayerMP player) {
         EntityLiving mob = getControlledMob(player);
@@ -494,106 +545,195 @@ public final class PowerLogic {
         Vec3d look = mob.getLookVec();
         mob.swingArm(EnumHand.MAIN_HAND);
 
+        // 1. Ender Dragon : Boule de feu du Dragon
+        if (mob instanceof EntityDragon) {
+            Vec3d head = mob.getPositionEyes(1.0F).add(look.scale(3.5D));
+            EntityDragonFireball dfb = new EntityDragonFireball(world, mob, look.x * 2.0D, look.y * 2.0D, look.z * 2.0D);
+            dfb.setPosition(head.x, head.y, head.z);
+            world.spawnEntity(dfb);
+            world.playSound(null, mob.posX, mob.posY, mob.posZ, SoundEvents.ENTITY_ENDERDRAGON_SHOOT, SoundCategory.HOSTILE, 2.0F, 1.0F);
+            PlayerPowers.setTimer(player, "cd_mob_1", 18);
+            return;
+        }
+        // 2. Wither : Crane de Wither noir
+        if (mob instanceof EntityWither) {
+            Vec3d head = mob.getPositionEyes(1.0F).add(look.scale(1.5D));
+            EntityWitherSkull skull = new EntityWitherSkull(world, mob, look.x * 2.2D, look.y * 2.2D, look.z * 2.2D);
+            skull.setPosition(head.x, head.y, head.z);
+            world.spawnEntity(skull);
+            world.playSound(null, mob.posX, mob.posY, mob.posZ, SoundEvents.ENTITY_WITHER_SHOOT, SoundCategory.HOSTILE, 1.5F, 1.0F);
+            PlayerPowers.setTimer(player, "cd_mob_1", 14);
+            return;
+        }
+        // 3. Creeper : Explosion native
         if (mob instanceof EntityCreeper) {
-            // Explosion suicide du Creeper (tue le Creeper et libere le joueur dans son cocon)
-            world.createExplosion(mob, mob.posX, mob.posY, mob.posZ, 3.5F, false);
+            float power = ((EntityCreeper) mob).getPowered() ? 6.0F : 3.0F;
+            world.createExplosion(mob, mob.posX, mob.posY, mob.posZ, power, true);
             endPossession(player, true);
             return;
-        } else if (mob instanceof EntitySkeleton) {
+        }
+        // 4. Squelette / Stray : Tir d'arc
+        if (mob instanceof EntitySkeleton || mob instanceof EntityStray) {
             EntityTippedArrow arrow = new EntityTippedArrow(world, mob);
+            if (mob instanceof EntityStray) {
+                arrow.addEffect(new PotionEffect(MobEffects.SLOWNESS, 600, 0));
+            }
             arrow.shoot(mob, mob.rotationPitch, mob.rotationYaw, 0.0F, 2.2F, 1.0F);
             world.spawnEntity(arrow);
             world.playSound(null, mob.posX, mob.posY, mob.posZ, SoundEvents.ENTITY_SKELETON_SHOOT, SoundCategory.HOSTILE, 1.0F, 1.0F);
-            PlayerPowers.setTimer(player, "cd_mob_1", 15);
+            PlayerPowers.setTimer(player, "cd_mob_1", 16);
             return;
-        } else if (mob instanceof EntityBlaze) {
-            EntityLargeFireball fb = new EntityLargeFireball(world, mob, look.x * 2.0D, look.y * 2.0D, look.z * 2.0D);
-            fb.posY = mob.posY + mob.height * 0.6D;
-            fb.explosionPower = 1;
-            world.spawnEntity(fb);
-            PlayerPowers.setTimer(player, "cd_mob_1", 20);
+        }
+        // 5. Blaze : Boule de feu incendiaire
+        if (mob instanceof EntityBlaze) {
+            EntitySmallFireball sfb = new EntitySmallFireball(world, mob, look.x * 2.0D, look.y * 2.0D, look.z * 2.0D);
+            sfb.posY = mob.posY + mob.height * 0.6D;
+            world.spawnEntity(sfb);
+            world.playSound(null, mob.posX, mob.posY, mob.posZ, SoundEvents.ENTITY_BLAZE_SHOOT, SoundCategory.HOSTILE, 1.0F, 1.0F);
+            PlayerPowers.setTimer(player, "cd_mob_1", 12);
             return;
-        } else if (mob instanceof EntityWitch) {
-            ItemStack potion = PotionUtils.addPotionToItemStack(new ItemStack(Items.SPLASH_POTION), PotionTypes.POISON);
-            EntityPotion ep = new EntityPotion(world, mob, potion);
-            ep.shoot(mob, mob.rotationPitch, mob.rotationYaw, -10.0F, 1.1F, 1.0F);
-            world.spawnEntity(ep);
+        }
+        // 6. Ghast : Boule de feu explosive
+        if (mob instanceof EntityGhast) {
+            Vec3d mouth = mob.getPositionEyes(1.0F).add(look.scale(2.5D));
+            EntityLargeFireball lfb = new EntityLargeFireball(world, mob, look.x * 2.0D, look.y * 2.0D, look.z * 2.0D);
+            lfb.setPosition(mouth.x, mouth.y, mouth.z);
+            lfb.explosionPower = 2;
+            world.spawnEntity(lfb);
+            world.playSound(null, mob.posX, mob.posY, mob.posZ, SoundEvents.ENTITY_GHAST_SHOOT, SoundCategory.HOSTILE, 2.0F, 1.0F);
             PlayerPowers.setTimer(player, "cd_mob_1", 25);
             return;
         }
+        // 7. Sorciere : Potion jetable de degats/poison
+        if (mob instanceof EntityWitch) {
+            ItemStack potion = PotionUtils.addPotionToItemStack(new ItemStack(Items.SPLASH_POTION), PotionTypes.HARMING);
+            EntityPotion ep = new EntityPotion(world, mob, potion);
+            ep.shoot(mob, mob.rotationPitch, mob.rotationYaw, -10.0F, 1.1F, 1.0F);
+            world.spawnEntity(ep);
+            world.playSound(null, mob.posX, mob.posY, mob.posZ, SoundEvents.ENTITY_WITCH_THROW, SoundCategory.HOSTILE, 1.0F, 1.0F);
+            PlayerPowers.setTimer(player, "cd_mob_1", 22);
+            return;
+        }
+        // 8. Gardien / Ancien Gardien : Rayon laser aquatique
+        if (mob instanceof EntityGuardian) {
+            Vec3d eye = mob.getPositionEyes(1.0F);
+            Vec3d far = eye.add(look.scale(16.0D));
+            RayTraceResult hit = world.rayTraceBlocks(eye, far, false, true, false);
+            Vec3d end = hit != null ? hit.hitVec : far;
+            sendBeam(world, eye, end, PacketBeam.TYPE_GUARDIAN, 10);
+            for (EntityLivingBase t : world.getEntitiesWithinAABB(EntityLivingBase.class,
+                    mob.getEntityBoundingBox().expand(look.x * 16.0D, look.y * 16.0D, look.z * 16.0D).grow(1.0D))) {
+                if (t == mob || t == player) continue;
+                t.attackEntityFrom(DamageSource.causeIndirectMagicDamage(mob, mob), (mob instanceof EntityElderGuardian) ? 12.0F : 8.0F);
+            }
+            PlayerPowers.setTimer(player, "cd_mob_1", 25);
+            return;
+        }
+        // 9. Shulker : Projectile a tete chercheuse
+        if (mob instanceof EntityShulker) {
+            EntityLivingBase target = findLookedLiving(player, 24.0D);
+            if (target != null && target != mob) {
+                EntityShulkerBullet bullet = new EntityShulkerBullet(world, mob, target, EnumFacing.Axis.Y);
+                world.spawnEntity(bullet);
+                world.playSound(null, mob.posX, mob.posY, mob.posZ, SoundEvents.ENTITY_SHULKER_SHOOT, SoundCategory.HOSTILE, 1.0F, 1.0F);
+            }
+            PlayerPowers.setTimer(player, "cd_mob_1", 20);
+            return;
+        }
+        // 10. Evocateur : Machoires d'evocateur
+        if (mob instanceof EntityEvoker) {
+            for (int i = 1; i <= 8; i++) {
+                double fx = mob.posX + look.x * i * 1.3D;
+                double fz = mob.posZ + look.z * i * 1.3D;
+                world.spawnEntity(new EntityEvokerFangs(world, fx, mob.posY, fz, mob.rotationYaw, i * 2, mob));
+            }
+            PlayerPowers.setTimer(player, "cd_mob_1", 30);
+            return;
+        }
+        // 11. Bonhomme de neige / Lama
+        if (mob instanceof EntitySnowman) {
+            EntitySnowball sb = new EntitySnowball(world, mob);
+            sb.shoot(mob, mob.rotationPitch, mob.rotationYaw, 0.0F, 1.6F, 1.0F);
+            world.spawnEntity(sb);
+            PlayerPowers.setTimer(player, "cd_mob_1", 6);
+            return;
+        }
+        if (mob instanceof EntityLlama) {
+            EntityLlamaSpit spit = new EntityLlamaSpit(world);
+            spit.setPosition(mob.posX + look.x, mob.posY + mob.getEyeHeight(), mob.posZ + look.z);
+            spit.shoot(look.x, look.y, look.z, 1.5F, 1.0F);
+            world.spawnEntity(spit);
+            PlayerPowers.setTimer(player, "cd_mob_1", 15);
+            return;
+        }
 
-        // Attaque de melee generique / specialisee (Zombie, Spider, Iron Golem, Enderman, etc.)
-        AxisAlignedBB reach = mob.getEntityBoundingBox().grow(1.5D).offset(look.x * 1.5D, 0.0D, look.z * 1.5D);
-        float dmg = (mob instanceof EntityIronGolem) ? 16.0F : (mob instanceof EntityEnderman ? 9.0F : 6.0F);
+        // 12. Attaque de melee vanilla authentique (Zombie, Husk, Pigman, Araignee, Golem, Enderman, Loup, etc.)
+        double reachDist = Math.max(2.6D, mob.width * 1.6D + 1.4D);
+        AxisAlignedBB reach = mob.getEntityBoundingBox().grow(1.2D).offset(look.x * reachDist * 0.6D, 0.0D, look.z * reachDist * 0.6D);
         for (EntityLivingBase target : world.getEntitiesWithinAABB(EntityLivingBase.class, reach)) {
             if (target == mob || target == player) continue;
-            target.attackEntityFrom(DamageSource.causeMobDamage(mob), dmg);
-            if (mob instanceof EntitySpider) {
-                target.addPotionEffect(new PotionEffect(MobEffects.POISON, 100, 0));
-            } else if (mob instanceof EntityZombie) {
-                target.addPotionEffect(new PotionEffect(MobEffects.HUNGER, 140, 1));
-            } else if (mob instanceof EntityIronGolem) {
-                target.motionY += 0.65D;
-                target.velocityChanged = true;
+            // Utilise la methode native du mob (degats exacts + effets natifs : faim, poison, projection golem, etc.)
+            boolean hit = mob.attackEntityAsMob(target);
+            if (!hit) {
+                target.attackEntityFrom(DamageSource.causeMobDamage(mob), 4.0F);
             }
         }
         PlayerPowers.setTimer(player, "cd_mob_1", 12);
     }
 
+    /** Capacite secondaire native (uniquement pour les mobs qui en ont une vraie en jeu). */
     private static void mobAttackSecondary(EntityPlayerMP player) {
         EntityLiving mob = getControlledMob(player);
         if (mob == null || PlayerPowers.timerLeft(player, "cd_mob_2") > 0) return;
         WorldServer world = player.getServerWorld();
         Vec3d look = mob.getLookVec();
 
-        if (mob instanceof EntityEnderman) {
+        if (mob instanceof EntityDragon) {
+            // Charge aerienne et battement d'ailes
+            mob.motionX = look.x * 2.2D;
+            mob.motionY = look.y * 1.5D;
+            mob.motionZ = look.z * 2.2D;
+            mob.velocityChanged = true;
+            world.playSound(null, mob.posX, mob.posY, mob.posZ, SoundEvents.ENTITY_ENDERDRAGON_GROWL, SoundCategory.HOSTILE, 2.0F, 1.0F);
+            PlayerPowers.setTimer(player, "cd_mob_2", 50);
+        } else if (mob instanceof EntityWither) {
+            // Crane bleu perforant (invulnerable)
+            Vec3d head = mob.getPositionEyes(1.0F).add(look.scale(1.5D));
+            EntityWitherSkull blueSkull = new EntityWitherSkull(world, mob, look.x * 2.0D, look.y * 2.0D, look.z * 2.0D);
+            blueSkull.setPosition(head.x, head.y, head.z);
+            blueSkull.setInvulnerable(true);
+            world.spawnEntity(blueSkull);
+            PlayerPowers.setTimer(player, "cd_mob_2", 60);
+        } else if (mob instanceof EntityEnderman || mob instanceof EntityShulker) {
+            // Teleportation vanilla
             Vec3d eye = mob.getPositionEyes(1.0F);
             Vec3d far = eye.add(look.scale(16.0D));
             RayTraceResult hit = world.rayTraceBlocks(eye, far, false, true, false);
             Vec3d dest = hit != null ? hit.hitVec.subtract(look) : far;
             mob.setPositionAndUpdate(dest.x, dest.y, dest.z);
             world.playSound(null, mob.posX, mob.posY, mob.posZ, SoundEvents.ENTITY_ENDERMEN_TELEPORT, SoundCategory.HOSTILE, 1.0F, 1.0F);
-            PlayerPowers.setTimer(player, "cd_mob_2", 60);
-        } else if (mob instanceof EntitySkeleton) {
-            for (int i = -1; i <= 1; i++) {
-                EntityTippedArrow arrow = new EntityTippedArrow(world, mob);
-                arrow.shoot(mob, mob.rotationPitch, mob.rotationYaw + i * 8.0F, 0.0F, 2.0F, 1.0F);
-                world.spawnEntity(arrow);
-            }
             PlayerPowers.setTimer(player, "cd_mob_2", 50);
         } else if (mob instanceof EntityWitch) {
+            // Potion de soin vanilla
             mob.heal(8.0F);
+            world.playSound(null, mob.posX, mob.posY, mob.posZ, SoundEvents.ENTITY_WITCH_DRINK, SoundCategory.HOSTILE, 1.0F, 1.0F);
             world.spawnParticle(EnumParticleTypes.HEART, mob.posX, mob.posY + mob.height, mob.posZ, 6, 0.3D, 0.3D, 0.3D, 0.0D);
-            PlayerPowers.setTimer(player, "cd_mob_2", 80);
-        } else if (mob instanceof EntityCreeper) {
-            AxisAlignedBB aoe = mob.getEntityBoundingBox().grow(5.0D);
-            for (EntityLivingBase e : world.getEntitiesWithinAABB(EntityLivingBase.class, aoe)) {
-                if (e != mob && e != player) e.addPotionEffect(new PotionEffect(MobEffects.SLOWNESS, 80, 2));
+            PlayerPowers.setTimer(player, "cd_mob_2", 70);
+        } else if (mob instanceof EntityEvoker) {
+            // Invocation de Vexes
+            for (int i = 0; i < 2; i++) {
+                EntityVex vex = new EntityVex(world);
+                vex.setPosition(mob.posX + (i == 0 ? 1.0D : -1.0D), mob.posY + 1.0D, mob.posZ);
+                world.spawnEntity(vex);
             }
-            world.playSound(null, mob.posX, mob.posY, mob.posZ, SoundEvents.ENTITY_CREEPER_PRIMED, SoundCategory.HOSTILE, 1.2F, 1.0F);
-            PlayerPowers.setTimer(player, "cd_mob_2", 60);
-        } else {
-            // Bond / Ruee rapide pour Araignee, Zombie, Golem, etc.
-            mob.motionX = look.x * 1.1D;
-            mob.motionY = 0.45D;
-            mob.motionZ = look.z * 1.1D;
+            PlayerPowers.setTimer(player, "cd_mob_2", 120);
+        } else if (mob instanceof EntitySpider || mob instanceof EntitySlime || mob instanceof EntityMagmaCube) {
+            // Bond d'araignee / grand saut de Slime
+            mob.motionX = look.x * 1.15D;
+            mob.motionY = 0.65D;
+            mob.motionZ = look.z * 1.15D;
             mob.velocityChanged = true;
-            PlayerPowers.setTimer(player, "cd_mob_2", 40);
+            PlayerPowers.setTimer(player, "cd_mob_2", 30);
         }
-    }
-
-    private static void mobAttackSpecial(EntityPlayerMP player) {
-        EntityLiving mob = getControlledMob(player);
-        if (mob == null || PlayerPowers.timerLeft(player, "cd_mob_3") > 0) return;
-        // Rugissement / Onde infectieuse de zone
-        WorldServer world = player.getServerWorld();
-        AxisAlignedBB aoe = mob.getEntityBoundingBox().grow(4.5D);
-        for (EntityLivingBase e : world.getEntitiesWithinAABB(EntityLivingBase.class, aoe)) {
-            if (e == mob || e == player) continue;
-            e.attackEntityFrom(DamageSource.causeMobDamage(mob), 5.0F);
-            e.addPotionEffect(new PotionEffect(MobEffects.WEAKNESS, 100, 1));
-        }
-        world.spawnParticle(EnumParticleTypes.SPELL_WITCH, mob.posX, mob.posY + 1.0D, mob.posZ, 25, 1.5D, 0.5D, 1.5D, 0.1D);
-        PlayerPowers.setTimer(player, "cd_mob_3", 80);
     }
 }
