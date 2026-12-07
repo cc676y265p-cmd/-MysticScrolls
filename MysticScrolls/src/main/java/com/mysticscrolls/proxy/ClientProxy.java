@@ -32,7 +32,6 @@ public class ClientProxy extends CommonProxy {
 
     @Override
     public void init() {
-        // Ajoute les couches de rendu 3e personne : aura bleue sur armes + yeux rouges / corps noir Infection
         Map<String, RenderPlayer> skinMap = Minecraft.getMinecraft().getRenderManager().getSkinMap();
         for (RenderPlayer renderPlayer : skinMap.values()) {
             renderPlayer.addLayer(new BlueGlintRenderer.LayerChargedWeapon(renderPlayer));
@@ -45,7 +44,7 @@ public class ClientProxy extends CommonProxy {
         final Minecraft mc = Minecraft.getMinecraft();
         mc.addScheduledTask(() -> {
             ClientState.update(message.active, message.unlocked, message.surchargeTicks,
-                    message.weaponTicks, message.strikeCdTicks, message.possessedMobId);
+                    message.weaponTicks, message.strikeCdTicks, message.voidWalkTicks, message.possessedMobId);
             if (message.openGui) {
                 mc.displayGuiScreen(new GuiPowers());
             }
