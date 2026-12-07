@@ -9,8 +9,9 @@ import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 public class PacketBeam implements IMessage {
 
-    public static final int TYPE_LIGHTNING = 0;
-    public static final int TYPE_VOID      = 1;
+    public static final int TYPE_LIGHTNING  = 0;
+    public static final int TYPE_VOID_SLASH = 1;
+    public static final int TYPE_GUARDIAN   = 2;
 
     public double startX, startY, startZ;
     public double endX, endY, endZ;
