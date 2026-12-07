@@ -79,11 +79,15 @@ public class ClientEvents {
 
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) return;
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         ClientState.tick();
 
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.world == null) {
+            return;
+        }
 
         // Gestion de la POV sur le mob possede
         if (ClientState.possessedMobId > 0) {
@@ -111,7 +115,9 @@ public class ClientEvents {
         boolean chargeable = (ClientState.active == Power.LIGHTNING.getId() || ClientState.active == Power.VOID.getId());
         if (chargeable) {
             if (KEY_SKILL_1.isKeyDown()) {
-                if (ClientState.sphereCharge < 40) ClientState.sphereCharge++;
+                if (ClientState.sphereCharge < 40) {
+                    ClientState.sphereCharge++;
+                }
             } else if (ClientState.sphereCharge > 0) {
                 send(PacketAction.SKILL_1, ClientState.sphereCharge);
                 ClientState.sphereCharge = 0;
@@ -119,7 +125,9 @@ public class ClientEvents {
             while (KEY_SKILL_1.isPressed()) { }
         } else {
             ClientState.sphereCharge = 0;
-            while (KEY_SKILL_1.isPressed()) { send(PacketAction.SKILL_1, 0); }
+            while (KEY_SKILL_1.isPressed()) {
+                send(PacketAction.SKILL_1, 0);
+            }
         }
 
         while (KEY_SKILL_2.isPressed()) { send(PacketAction.SKILL_2, 0); }
@@ -135,7 +143,9 @@ public class ClientEvents {
     public static void onInput(InputUpdateEvent event) {
         MovementInput input = event.getMovementInput();
         if (event.getEntityPlayer().isPotionActive(ModPotions.STATIC_FATIGUE)) {
-            if (input.moveForward > 0.7F) input.moveForward = 0.7F;
+            if (input.moveForward > 0.7F) {
+                input.moveForward = 0.7F;
+            }
         }
         // Si le joueur possede un mob, ses touches pilotent le mob et bloquent son propre corps
         if (ClientState.possessedMobId > 0) {
@@ -184,9 +194,13 @@ public class ClientEvents {
     /** Remplace le rendu de l'arme en 1ere personne par la version avec enchantement bleu electrique. */
     @SubscribeEvent
     public static void onRenderSpecificHand(RenderSpecificHandEvent event) {
-        if (event.getHand() != EnumHand.MAIN_HAND || !BlueGlintRenderer.isWeaponChargedClient()) return;
+        if (event.getHand() != EnumHand.MAIN_HAND || !BlueGlintRenderer.isWeaponChargedClient()) {
+            return;
+        }
         ItemStack stack = event.getItemStack();
-        if (!ServerEvents.isToolOrWeapon(stack)) return;
+        if (!ServerEvents.isToolOrWeapon(stack)) {
+            return;
+        }
 
         Minecraft mc = Minecraft.getMinecraft();
         event.setCanceled(true);
@@ -207,11 +221,17 @@ public class ClientEvents {
 
     @SubscribeEvent
     public static void onOverlay(RenderGameOverlayEvent.Post event) {
-        if (event.getType() != RenderGameOverlayEvent.ElementType.ALL) return;
-        if (ClientState.active == Power.NONE.getId()) return;
+        if (event.getType() != RenderGameOverlayEvent.ElementType.ALL) {
+            return;
+        }
+        if (ClientState.active == Power.NONE.getId()) {
+            return;
+        }
 
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc.player == null || mc.gameSettings.hideGUI) return;
+        if (mc.player == null || mc.gameSettings.hideGUI) {
+            return;
+        }
 
         List<String> texts = new ArrayList<String>();
         List<Integer> colors = new ArrayList<Integer>();
@@ -225,7 +245,9 @@ public class ClientEvents {
             colors.add(0x7FD4FF);
 
             String sphere = "[" + KEY_SKILL_1.getDisplayName() + "] Sphère (maintenir)";
-            if (ClientState.sphereCharge > 0) sphere += "  " + (ClientState.sphereCharge * 100 / 40) + "%";
+            if (ClientState.sphereCharge > 0) {
+                sphere += "  " + (ClientState.sphereCharge * 100 / 40) + "%";
+            }
             texts.add(sphere);
             colors.add(ClientState.sphereCharge > 0 ? 0xFFE94F : 0xFFFFFF);
 
@@ -246,7 +268,9 @@ public class ClientEvents {
             colors.add(0xC084FC);
 
             String orb = "[" + KEY_SKILL_1.getDisplayName() + "] Orbe du Néant";
-            if (ClientState.sphereCharge > 0) orb += "  " + (ClientState.sphereCharge * 100 / 40) + "%";
+            if (ClientState.sphereCharge > 0) {
+                orb += "  " + (ClientState.sphereCharge * 100 / 40) + "%";
+            }
             texts.add(orb);
             colors.add(ClientState.sphereCharge > 0 ? 0xE879F9 : 0xFFFFFF);
 
@@ -321,11 +345,6 @@ public class ClientEvents {
         if (mob instanceof EntityCreeper) return "Sifflement paralysant";
         return "Bond / Ruée";
     }
-
-    private static int seconds(int ticks) {
-        return (ticks + 19) / 20;
-    }
-}
 
     private static int seconds(int ticks) {
         return (ticks + 19) / 20;
