@@ -97,8 +97,11 @@ public class ClientEvents {
                     mc.setRenderViewEntity(host);
                 }
                 host.rotationYaw = mc.player.rotationYaw;
-                host.rotationYawHead = mc.player.rotationYaw;
                 host.rotationPitch = mc.player.rotationPitch;
+                if (host instanceof EntityLivingBase) {
+                    ((EntityLivingBase) host).rotationYawHead = mc.player.rotationYaw;
+                    ((EntityLivingBase) host).renderYawOffset = mc.player.rotationYaw;
+                }
             }
         } else if (mc.getRenderViewEntity() != mc.player) {
             mc.setRenderViewEntity(mc.player);
